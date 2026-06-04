@@ -79,7 +79,35 @@ describe(resolveSSOCredentials.name, () => {
     });
     expect(tokenProviders.fromSso).toHaveBeenCalledWith({
       profile: undefined,
+      filepath: undefined,
+      configFilepath: undefined,
+      ignoreCache: undefined,
+      clientConfig: undefined,
+      parentClientConfig: undefined,
+      logger: undefined,
     });
+  });
+
+  it("forwards clientConfig, parentClientConfig and callerClientConfig to the SSOTokenProvider", async () => {
+    const clientConfig = { requestHandler: { protocol: "http" } } as any;
+    const parentClientConfig = { logger: console } as any;
+    const callerClientConfig = { userAgentAppId: "app" } as any;
+    const innerProvider = vi.fn(async () => ({
+      token: "mockAccessToken",
+      expiration: new Date(Date.now() + 6_000_000),
+    }));
+    vi.mocked(tokenProviders.fromSso).mockReturnValueOnce(innerProvider);
+
+    await resolveSSOCredentials({
+      ...mockOptions,
+      ssoSession: "test-sso-session",
+      clientConfig,
+      parentClientConfig,
+      callerClientConfig,
+    });
+
+    expect(tokenProviders.fromSso).toHaveBeenCalledWith(expect.objectContaining({ clientConfig, parentClientConfig }));
+    expect(innerProvider).toHaveBeenCalledWith({ callerClientConfig });
   });
 
   describe("throws error on expiration", () => {
